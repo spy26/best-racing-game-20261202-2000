@@ -36,7 +36,7 @@ import {
 import { createTutorial, tutorialObserve, stepHints, skipTutorial, drawTutorialCard } from './tutorial.js';
 import { parseShotQuery, buildShotState, markShotReady, SHOT_FILES } from './shots.js';
 import { ParticleSystem, emitCarSpray, RainRings } from './particles.js';
-import { createSectorTimer, stepSectors, resetLapSectors, sectorHud, sectorTable } from './sectors.js';
+import { createSectorTimer, stepSectors, resetLapSectors, completeLapSectors, sectorHud, sectorTable } from './sectors.js';
 import { loadRecords, submitLap, recordFor, recordsView } from './records.js';
 import { liveryFor } from './liveries.js';
 import { createAnnouncer, announce, stepAnnouncer, excitementView, maybeChant, stepChant, chantText, markBigMoment } from './commentary.js';
@@ -160,7 +160,6 @@ function newRace(gpIndex, opts) {
     countdown: 3.0,
     countStep: 3,
     lapStartTime: 0,
-    playerLap: 1,
     finished: false,
     finishOrder: [],
     finishTimes: {},
@@ -250,7 +249,7 @@ function startGame() {
 function finishRace() {
   const race = game.race;
   race.finished = true;
-  const { order, gap } = computeFinishOrder(race);
+  const { order, gap, times } = computeFinishOrder(race);
   // Photo finish: top 2 within 0.15s at the line.
   if (gap < 0.15) {
     race.photoFinish = gap;
@@ -263,6 +262,7 @@ function finishRace() {
     order,
     playerPos,
     playerTime: race.raceTime,
+    finishTimes: times,
     bestLap: race.bestLap,
     bestLapText: fmtTime(race.bestLap),
     driftPoints: Math.round(race.driftPoints),
@@ -314,27 +314,32 @@ function finishRace() {
   announceStatus('Race finished — P' + playerPos + ' in the ' + race.gp.name);
 }
 
-/** Finish order: player + rivals sorted by progress, unfinished rivals
- *  get projected times from their remaining distance. Returns the order
- *  and the P1-P2 gap in seconds (for the photo-finish call). */
+/** Finish order: player + rivals sorted by finish time — real for finished
+ *  cars, projected from remaining distance for the rest. Returns the order,
+ *  the P1-P2 gap in seconds (for the photo-finish call) and per-driver
+ *  times for the results screen. */
 function computeFinishOrder(race) {
   const track = race.track;
-  const all = [{ id: PLAYER_ID, lap: race.playerLap, z: race.player.z, time: race.raceTime }];
+  const total = track.length * race.gp.laps;
+  const all = [{ id: PLAYER_ID, lap: race.player.lap, z: race.player.z, time: race.raceTime, finished: true }];
   for (const r of race.rivals) {
     all.push({
       id: r.driver.id, lap: r.lap, z: r.z,
-      time: r.finished ? r.finishTime : race.raceTime + (track.length * race.gp.laps - r.z) / Math.max(200, r.speed),
+      finished: !!r.finished,
+      time: r.finished ? r.finishTime : race.raceTime + (total - r.z) / Math.max(200, r.speed),
     });
   }
-  all.sort((a, b) => {
-    const pa = (a.lap - 1) * track.length + (a.z % track.length);
-    const pb = (b.lap - 1) * track.length + (b.z % track.length);
-    if (a.finished || b.finished) return a.time - b.time;
-    return pb - pa;
-  });
+  // Sort by time alone. (The first build mixed time-sort for finished
+  // pairs with progress-sort otherwise — and fed the player a stale
+  // race.playerLap stuck at 1, so the player always sorted last: GP4
+  // showed P8 with the 2nd-fastest time, +55.1s, behind a P7 at +236.0s.
+  // The live ladder was never affected — it uses player.lap.)
+  all.sort((a, b) => a.time - b.time);
   const order = all.map((c) => c.id);
   const gap = all.length > 1 ? Math.abs(all[1].time - all[0].time) : 99;
-  return { order, gap };
+  const times = {};
+  for (const c of all) times[c.id] = c.time;
+  return { order, gap, times };
 }
 
 function nextStep() {
@@ -455,7 +460,9 @@ function updateRace(dt) {
       addToast(race, 'TRACK RECORD', 'New fastest lap — ' + fmtTime(lapTime), '#ffd166');
       game.audio.featUnlock();
     }
-    resetLapSectors(race.sectors, race.raceTime);
+    // The lap line is the S3 boundary: complete the running sector first,
+    // or S3 is lost at every lap boundary (the old code reset first).
+    completeLapSectors(race.sectors, race.raceTime);
     if (lapNow <= totalLaps) {
       say(race.radio, lapNow === totalLaps ? 'finalLap' : 'lap', {}, 0);
       addToast(race, lapNow === totalLaps ? 'FINAL LAP' : 'LAP ' + lapNow + '/' + totalLaps,
@@ -680,8 +687,11 @@ function resolveYourCall(pit) {
   if (pit) {
     race.pitted = true;
     game.career.credits = Math.max(0, game.career.credits - TUNE.pitCostCr);
-    // Lose 5 seconds of track position, gain fresh tyres.
-    race.player.z -= Math.max(1500, race.player.speed * TUNE.pitTimeSec);
+    // Lose 5 seconds of track position: the RIVALS gain 5s of distance.
+    // (The first build moved the player BACK 5s of distance instead — it
+    // crossed the start line, desynced the lap counter and wrote 0:00.0
+    // sectors. Moving rivals forward costs the same 5s and touches nothing.)
+    for (const r of race.rivals) r.z += Math.max(1500, r.speed * TUNE.pitTimeSec);
     race.player.tyre = 1.0;
     say(race.radio, 'pitTaken', {}, 0);
     addToast(race, 'PIT DONE', 'Fresh wets · −150 CR · −5.0s', '#4ade80');
@@ -707,10 +717,17 @@ function buildHudState() {
     ...race.rivals.map((r) => ({ id: r.driver.id, lap: r.lap, z: r.z, name: r.driver.name, you: false, color: r.driver.color })),
   ];
   const { sorted, pos } = computePositions(cars, track.length);
-  // Gap reference speed: the live race uses the player's speed; a staged
-  // shot uses its composition speed, so the ladder shows the preset gaps
-  // (the rivals were placed by time-gap × that same speed).
-  const gapSpeed = race.ladderSpeed || Math.max(200, player.speed);
+  // Gap reference speed: gapTo's contract is "the leader's speed". The
+  // first build passed the PLAYER's instantaneous speed instead — every
+  // time the player braked or went off-road, all gaps doubled. Use the
+  // leader's average speed (distance / race time): stable and honest.
+  // A staged shot uses its composition speed, so the ladder shows the
+  // preset gaps (the rivals were placed by time-gap × that same speed).
+  const leaderCar = sorted[0];
+  const refSpeed = race.raceTime > 5
+    ? Math.max(200, leaderCar.z / race.raceTime)
+    : Math.max(200, player.speed);
+  const gapSpeed = race.ladderSpeed || refSpeed;
   const ladder = sorted.map((c) => {
     const leader = sorted[0];
     const gap = c === leader ? 'LEADER' : '+' + gapTo(c, leader, track.length, gapSpeed).toFixed(2) + 's';
@@ -1327,9 +1344,14 @@ function frame(now) {
       const s = race.summary;
       const order = s.order.map((id, i) => {
         const d = DRIVERS.find((x) => x.id === id);
+        // Real gaps from the finish computation (leader's absolute time,
+        // the rest as +gap). The first build faked them: +0.4+i*0.7s, the
+        // same ladder in every race.
+        const leaderT = s.finishTimes ? s.finishTimes[s.order[0]] : s.playerTime;
+        const t = s.finishTimes ? s.finishTimes[id] : s.playerTime;
         return {
           pos: i + 1, name: d.name, you: id === PLAYER_ID,
-          time: i === 0 ? fmtTime(s.playerTime) : '+' + (0.4 + i * 0.7).toFixed(1) + 's',
+          time: i === 0 ? fmtTime(t) : '+' + Math.max(0, t - leaderT).toFixed(1) + 's',
           points: CHAMP_POINTS[i],
         };
       });
@@ -1422,6 +1444,18 @@ function boot() {
   if (game.shot) {
     game.mode = 'shot';
   }
+  // Testing hook (read-only): automated playtests read the mode, lap and
+  // position through here. It cannot change game state.
+  window.__monsoon = {
+    mode: () => game.mode,
+    gp: () => game.gpIndex,
+    lap: () => (game.race && game.race.player ? game.race.player.lap : 0),
+    laps: () => (game.race ? game.race.gp.laps : 0),
+    pos: () => (game.race && game.race.posById ? (game.race.posById[PLAYER_ID] || 0) : 0),
+    credits: () => game.career.credits,
+    gpsDone: () => game.career.gpsDone,
+    feats: () => Object.keys(game.career.featsUnlocked).length,
+  };
   announceStatus('MONSOON GP loaded — press Enter to race.');
   requestAnimationFrame(frame);
 }

@@ -220,7 +220,10 @@ export function updateCornerState(car, env, input, events) {
 
 /** Tyre wear: called once per lap + continuously in heavy rain. */
 export function wearTyres(car, dt, rainLevel, lapsDone) {
-  const rate = 0.011 + rainLevel * 0.006 + lapsDone * 0.002;
+  // Slow enough that lap 2 is a real decision: ~80% left at the lap-2 pit
+  // call in the dry, ~48% in a level-4 storm. (The first build wore them
+  // at 0.011/s — dead by lap 2, so the pit call was never a dilemma.)
+  const rate = 0.0022 + rainLevel * 0.0012 + lapsDone * 0.0004;
   car.tyre = Math.max(0, car.tyre - rate * dt);
 }
 
@@ -234,7 +237,10 @@ export function gripFactor(rainGrip, tyre, stats, pitted) {
 export function isNearMiss(playerX, rivalX, playerZ, rivalZ) {
   const lateralGap = Math.abs(playerX - rivalX);
   const longGap = Math.abs(playerZ - rivalZ);
-  return lateralGap < 0.28 && lateralGap > 0.06 && longGap < 900;
+  // Longitudinally "near" means genuinely alongside (~0.25s at race
+  // speed). The first build used 900 units — 4.5 segments, ~2s away — so
+  // a packed grid at lights-out fired 24 near-misses in one race.
+  return lateralGap < 0.28 && lateralGap > 0.06 && longGap < 120;
 }
 
 /** Overtake test: player passes a rival's z while alongside. */

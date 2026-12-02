@@ -82,6 +82,14 @@ http://localhost:8080). No network, no build step — fonts are bundled under
 - `game/src/goals.js` — per-GP objective evaluation + bonus credits
 - `game/src/rivalry.js` — rival season arcs + press quotes + season narrative
 - `game/src/radio.js` — RARA / BIMA / SARI chatter engine
+
+## Testing
+
+- `shoot-jpg.mjs` — renders the 4 staging screenshots (1280×800 JPEG).
+- `smoke-test.mjs` — loads the real game, drives title → setup → race, fails on any page error.
+- `playtest-season.mjs` — full-season auto-drive: all 5 GPs, both YOUR CALL branches, one garage purchase per standings visit, champion screen + restart. Logs every mode transition to `/tmp/playtest-log.txt`.
+- `font-check.mjs` — verifies the bundled MonsoonSans faces load in the browser.
+- The game exposes a read-only testing hook, `window.__monsoon` (`mode()`, `gp()`, `lap()`, `laps()`, `pos()`, `credits()`, `gpsDone()`, `feats()`), for automated playtests. It cannot change game state.
 - `game/src/audio.js` — procedural WebAudio
 - `game/src/tutorial.js` — in-game tutorial + hints
 - `game/src/shots.js` — screenshot staging (`?shot=staging|pit|standings|storm`)

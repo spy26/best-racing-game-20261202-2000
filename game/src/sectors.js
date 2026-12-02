@@ -37,6 +37,14 @@ export function stepSectors(timer, lapPos, raceTime) {
   if (idx >= SECTOR_COUNT) return null;
   if (lapPos < timer.boundaries[idx]) return null;
   const sectorTime = raceTime - timer.sectorStartTime;
+  const event = recordSector(timer, idx, sectorTime);
+  timer.sectorStartTime = raceTime;
+  timer.currentSector++;
+  return event;
+}
+
+/** Record one completed sector (shared by stepSectors + completeLapSectors). */
+function recordSector(timer, idx, sectorTime) {
   timer.sectorTimes.push(sectorTime);
   const best = timer.bestSectors[idx];
   let color = 'grey';
@@ -57,9 +65,21 @@ export function stepSectors(timer, lapPos, raceTime) {
   }
   timer.lastDelta = delta;
   timer.lastSectorColor = color;
-  timer.sectorStartTime = raceTime;
-  timer.currentSector++;
   return { sectorDone: true, index: idx, time: sectorTime, delta, color };
+}
+
+/**
+ * Complete the lap: the finish line IS the S3 boundary, so the running
+ * sector ends here. Without this the third sector is never recorded —
+ * lapPos wraps to ~0 at the line and S3 is lost at every lap boundary.
+ */
+export function completeLapSectors(timer, raceTime) {
+  if (timer.currentSector < SECTOR_COUNT) {
+    const sectorTime = raceTime - timer.sectorStartTime;
+    recordSector(timer, timer.currentSector, sectorTime);
+    timer.currentSector++;
+  }
+  resetLapSectors(timer, raceTime);
 }
 
 /** Reset for a new lap (keeps the best sectors). */
@@ -107,13 +127,18 @@ export function fmtDelta(sec) {
 /** View model for the HUD sector strip. */
 export function sectorHud(timer, raceTime) {
   const idx = Math.min(timer.currentSector, SECTOR_COUNT - 1);
-  const live = liveSectorDelta(timer, raceTime);
+  // The strip shows the LAST COMPLETED sector's delta, not the in-progress
+  // sector's elapsed time minus its best: mid-sector that reads -28s for
+  // most of the sector (elapsed 2s vs a 30s best) and paints everything
+  // purple. A completed sector's delta is the only honest live number.
+  const last = timer.lastDelta || 0;
+  const lastColor = timer.lastSectorColor || 'grey';
   return {
     current: idx + 1,
     total: SECTOR_COUNT,
-    liveDelta: live,
-    liveText: fmtDelta(live),
-    liveColor: live < -0.05 ? '#c084fc' : live < 0.15 ? '#4ade80' : '#ff5a5a',
+    liveDelta: last,
+    liveText: fmtDelta(last),
+    liveColor: sectorColorName(lastColor),
     best: timer.bestSectors.map((s) => (s === 0 ? '--:--.-' : fmtTime(s))),
     lastColor: timer.lastSectorColor,
     lastDelta: timer.lastDelta,
