@@ -73,21 +73,33 @@ before run 2. Screenshots from run 1 were lost with /tmp in the restart.
   the restart (only ~914 MB available of 7.9 GB). Run 3 re-attempts the
   full season.**
 
-## Run 3 (fixed code) — GP1–GP4 clean, GP5 timeout, 1 more real bug
+## Run 4 (final code) — EXIT 0, full season, no page errors
 
-- Renderer survived 26 min (run-2 crash was VM memory pressure, confirmed).
-- **Bug 7 — finish order wrong (main.js computeFinishOrder).** GP4 raceend
-  showed P8 ARYA +55.1s behind a P7 TARA at +236.0s: the position
-  contradicted the gaps. Cause: the sort mixed time-sort (finished pairs)
-  with progress-sort (others) and fed the player a stale `race.playerLap`
-  stuck at 1, so the player always sorted last. The live ladder was never
-  affected (it uses `player.lap`). Fix: sort purely by finish time (real
-  for finished cars, projected for the rest); removed dead `playerLap`.
-  GP4's honest result is P2 (+55.1s), not P8 — the championship points in
-  runs 1–3 are wrong for any GP where the player was not genuinely last.
-- GP5: throttle-only driver reached lap 5/5 in P3 (upgrades + AI rain
-  mistakes close the gap in the Finale — good for human balance), but the
-  script's flat 420s/GP deadline fired before the finish (~450s needed).
-  Test artifact, not a game bug: deadline raised to 720s for run 4.
-- **Run 4 (in progress):** full season on the final code — validates the
-  finish-order fix in all 5 GPs + the champion screen + R restart.
+- GP1 P8 → GP2 P8 → GP3 P3 → GP4 P2 → GP5 P3 (throttle-only driver;
+  upgrades + AI rain mistakes close the gap — a steering human can win).
+- **Finish-order fix verified:** GP4 now P2 +32.1s +18 PTS (was P8/+4 PTS
+  with the same pace). Positions match gaps monotonically in all 5 GPs.
+- Championship math: RAKA 125 (5×25), ARYA 56 = 4+4+15+18+15 ✓.
+- **Champion screen reached** (gpsDone=5, "SEASON COMPLETE — P5", full
+  points table); R restart works (mode=countdown, gpsDone=0).
+- Bug 7's stale `playerLap` also corrupted the objective % (run 2 showed
+  33% at lap 2/3); run 4 shows the correct 67%.
+- Log quirk (cosmetic, test hook only): `__monsoon.lap()` reads laps+1
+  after the finish (lap 4/3, 6/5) — the HUD clamps it; not a game bug.
+- **Persistence probe:** after a full page reload, career survives
+  (credits 1725, gpsDone 1, feats 2; localStorage keys monsoon-gp-career
+  + monsoon-gp-records, Sudirman record 92.91s held by ARYA). Zero
+  page errors.
+- **Smoke-test harness bug:** it read `window.__gameMode` (never existed —
+  mode always null) and counted the favicon 404 as failure. Fixed: uses
+  the real `__monsoon` hook, asserts mode === 'racing'; index.html got a
+  data-URI favicon link. Smoke now exits 0, zero errors.
+- Shortcut/drift statically verified: shortcut zone gives maxSpeed ×1.06
+  with the gate open (nitro ≥50%) + toast/radio/announcer; drift banks
+  points + nitro on steering input (throttle-only scores 0 by design).
+- Final commit 9b77080 (pushed, public, About + topics verified via gh
+  api, all 24 src files on GitHub). makefun check: 4 pass / 1 fail
+  (transcripts_present — parent's re-bundle) / 15 skip. Dossier: 27 game
+  files, 1,787,523 bytes, 8,101 source lines; wc -l total 8,357.
+- 4 staging screenshots re-shot + viewed on the final code — unchanged
+  and good; self-judge 69% stands.

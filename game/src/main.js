@@ -10,7 +10,7 @@
 
 import {
   VIEW_W, VIEW_H, GRANDS_PRIX, DRIVERS, PLAYER_ID, CHAMP_POINTS,
-  SEGMENT_LENGTH, PLAYER_Z, TUNE, KEYS, HINTS, MAX_SPEED,
+  SEGMENT_LENGTH, PLAYER_Z, TUNE, KEYS, HINTS, MAX_SPEED, landmarksForGp,
 } from './config.js';
 import { buildTrack, segmentAt, segmentAhead, lapFraction, distanceToFinish, inShortcut } from './track.js';
 import { createCarState, stepPlayer, wearTyres, gripFactor, isNearMiss, gapSeconds } from './physics.js';
@@ -810,7 +810,11 @@ function raceGoals(race) {
     goals.push({ label: 'Finish 5 laps in the storm', done: false, progress: 'LAP ' + race.player.lap + '/5' });
     goals.push({ label: 'Stay ahead of RAKA', done: (race.playerPos || 5) <= 2, progress: 'P' + (race.playerPos || 5) });
   }
-  goals.push({ label: 'Landmarks ' + race.landmarksSeenThisRace.length + '/' + 5, done: race.landmarksSeenThisRace.length >= 5, progress: race.landmarksSeenThisRace.length + '/5' });
+  // The Finale has 4 landmarks, the other GPs 5 — the denominator is the
+  // GP's real count. (The first build hardcoded /5, so the Finale's
+  // Landmarks goal could never complete: 4/5 forever.)
+  const lmTotal = landmarksForGp(race.gpIndex).length;
+  goals.push({ label: 'Landmarks ' + race.landmarksSeenThisRace.length + '/' + lmTotal, done: race.landmarksSeenThisRace.length >= lmTotal, progress: race.landmarksSeenThisRace.length + '/' + lmTotal });
   return goals;
 }
 
