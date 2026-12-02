@@ -37,11 +37,14 @@ for (let i = 0; i < 12; i++) {
 await page.keyboard.up('ArrowUp');
 await page.screenshot({ path: '/tmp/smoke-race.png' });
 const state = await page.evaluate(() => ({
-  mode: window.__gameMode || null,
+  // The game exposes its mode through the read-only __monsoon hook
+  // (window.__gameMode never existed — the old check always read null).
+  mode: window.__monsoon ? window.__monsoon.mode() : null,
   shotReady: !!window.__shotReady,
   hasCanvas: !!document.getElementById('game'),
 }));
 console.log('STATE:', JSON.stringify(state));
 console.log('ERRORS:', errors.length ? errors.join('\n') : 'none');
 await browser.close();
-process.exit(errors.length ? 1 : 0);
+// Fail on console/page errors, and on not reaching the race.
+process.exit(errors.length || state.mode !== 'racing' ? 1 : 0);
