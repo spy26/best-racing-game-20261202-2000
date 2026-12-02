@@ -103,3 +103,20 @@ before run 2. Screenshots from run 1 were lost with /tmp in the restart.
   files, 1,787,523 bytes, 8,101 source lines; wc -l total 8,357.
 - 4 staging screenshots re-shot + viewed on the final code — unchanged
   and good; self-judge 69% stands.
+
+## Bug 8 — Finale landmarks goal could never complete (found 06:40 WIB)
+
+- `raceGoals` hardcoded the Landmarks goal as /5; the Finale has 4
+  landmarks (5/5/5/5/4 = 24 total), so it read "Landmarks 4/5" forever.
+  Fix: denominator from `landmarksForGp(gpIndex).length`; shot 4 re-shot
+  and viewed — now reads "Landmarks 0/4".
+- Title numbers re-verified from source: 5 GPs, 8 drivers, 24 landmarks
+  (24 unique ids), 12 upgrades, 20 feats, 4 rain levels. All true.
+- **Input probe:** M (mute), C (camera), Escape, P, Space, arrows mid-race
+  — still racing, zero errors. (KEYS.pit / KEYS.pause are dead config
+  entries, never read — no pause feature exists; harmless, left as-is.)
+- **README badges:** all 3 make.fun badge URLs return 200 SVG
+  (competition 5,186 B; rank 1,405 B; reward 1,293 B).
+- Final commit bea4628, 8,361 lines (dossier 8,105). makefun check on it:
+  4 pass / 1 fail (transcripts_present) / 15 skip; snapshot 45 files,
+  2,522,978 bytes.
