@@ -104,7 +104,27 @@ before run 2. Screenshots from run 1 were lost with /tmp in the restart.
 - 4 staging screenshots re-shot + viewed on the final code — unchanged
   and good; self-judge 69% stands.
 
-## Bug 8 — Finale landmarks goal could never complete (found 06:40 WIB)
+## Bug 9 — feats line overflows the race-end panel (found 07:10 WIB)
+
+- Autopilot probe (a decent-human proxy: steers to the racing line,
+  brakes early, boosts on straights) **WON GP1: ARYA 3:44.0, RAKA +3.9s,
+  +25 PTS** — best lap 1:14.2, 9 clean corners (early-braking reward works
+  live), sectors sum exactly to lap times. **Balance confirmed: a steering
+  driver can beat the AI; throttle-only cannot.** (Near-misses 23 for a
+  line-hugging driver — the designed +15 reward for close racing, capped
+  by the 100 nitro tank; not a bug.)
+- The win unlocked 8 feats at once and the race-end screen drew them on
+  ONE line, cut off at the panel edge ("KETAGI..."). Fix: feats now wrap
+  via the existing wrapText helper and the panel grows by 24px per extra
+  line. Re-verified with a second autopilot win (P1, 3:44.4, feats wrap
+  to 2 lines inside the panel).
+- POLE TO FLAG feat condition (finish P1 having reached P1) is the only
+  winnable reading — the player always starts P5, so a strict
+  pole-to-flag would be unwinnable. Left as-is.
+- The `__monsoon` test hook gained read-only `car()` + `road()` telemetry
+  for the autopilot; it cannot change game state.
+- KEYS.pit / KEYS.pause are dead config entries (never read; no pause
+  feature exists) — harmless, left as-is.
 
 - `raceGoals` hardcoded the Landmarks goal as /5; the Finale has 4
   landmarks (5/5/5/5/4 = 24 total), so it read "Landmarks 4/5" forever.

@@ -606,7 +606,12 @@ export function drawRaceEnd(ctx, s) {
   const w = 760;
   // The panel grows when there is a sector table to show.
   const sectorRows = s.sectorTable && s.sectorTable.length ? Math.min(4, s.sectorTable.length) : 0;
-  const h = 520 + (sectorRows > 0 ? 40 + sectorRows * 18 : 0);
+  // Feats wrap: a big win unlocks 8 names at once — one line overflows the
+  // panel (the first build drew them on a single line, cut off at the edge).
+  const featLines = s.featsNew && s.featsNew.length
+    ? wrapText(ctx, 'FEATS UNLOCKED: ' + s.featsNew.join(' · '), w - 80, 13)
+    : [];
+  const h = 520 + (sectorRows > 0 ? 40 + sectorRows * 18 : 0) + Math.max(0, featLines.length - 1) * 24;
   const x = (VIEW_W - w) / 2;
   const y = Math.max(8, (VIEW_H - h) / 2);
   panel(ctx, x, y, w, h, { fill: 'rgba(8, 12, 24, 0.97)', border: '#ffd166', lw: 2 });
@@ -630,9 +635,11 @@ export function drawRaceEnd(ctx, s) {
   ry += 24;
   text(ctx, 'DRIFT ' + fmtCredits(s.driftPoints) + ' PTS  ·  NEAR-MISSES ' + s.nearMisses + '  ·  CLEAN CORNERS ' + s.cleanCorners, x + 40, ry, 13, '#c8d4ea', 'left', 400);
   ry += 24;
-  if (s.featsNew && s.featsNew.length) {
-    text(ctx, 'FEATS UNLOCKED: ' + s.featsNew.join(' · '), x + 40, ry, 13, '#4ade80');
-    ry += 24;
+  if (featLines.length) {
+    for (const line of featLines) {
+      text(ctx, line, x + 40, ry, 13, '#4ade80');
+      ry += 24;
+    }
   }
   if (s.pressQuote) {
     text(ctx, s.pressQuote, x + 40, ry, 12, '#9fb2d8', 'left', 400);

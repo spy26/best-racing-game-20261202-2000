@@ -1449,7 +1449,9 @@ function boot() {
     game.mode = 'shot';
   }
   // Testing hook (read-only): automated playtests read the mode, lap and
-  // position through here. It cannot change game state.
+  // position through here. It cannot change game state. car()/road() expose
+  // driving telemetry so an autopilot probe can steer, brake and boost
+  // like a decent human driver (balance check, not a cheat).
   window.__monsoon = {
     mode: () => game.mode,
     gp: () => game.gpIndex,
@@ -1459,6 +1461,18 @@ function boot() {
     credits: () => game.career.credits,
     gpsDone: () => game.career.gpsDone,
     feats: () => Object.keys(game.career.featsUnlocked).length,
+    car: () => {
+      const r = game.race;
+      const p = r && r.player;
+      return p ? { x: p.x, speedFrac: p.speedFrac, speed: p.speed, nitro: r.nitro ? r.nitro.amount : 0 } : null;
+    },
+    road: () => {
+      const r = game.race;
+      if (!r) return null;
+      const seg = segmentAt(r.track, r.player.z);
+      const ahead = segmentAhead(r.track, r.player.z, 6);
+      return { curve: seg.curve, curveAhead: ahead.curve };
+    },
   };
   announceStatus('MONSOON GP loaded — press Enter to race.');
   requestAnimationFrame(frame);
