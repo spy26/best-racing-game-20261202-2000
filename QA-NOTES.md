@@ -140,7 +140,27 @@ before run 2. Screenshots from run 1 were lost with /tmp in the restart.
 - Final commit bea4628, 8,361 lines (dossier 8,105). makefun check on it:
   4 pass / 1 fail (transcripts_present) / 15 skip; snapshot 45 files,
   2,522,978 bytes.
-- **Run 5 (in progress):** full-season playtest on the FINAL commit
-  428fc92 (8,382 lines, dossier 8,126) — re-verifies the whole season
-  end-to-end on the exact submitted code, incl. the landmarks fix live
-  in GP5 and the feats wrap on big wins.
+## Run 5 (final code 428fc92) — EXIT 0, full season, no page errors
+
+- GP1 P8 → GP2 P8 → GP3 P3 → GP4 P2 → GP5 P2 (throttle-only driver);
+  upgrades + AI rain mistakes close the gap — a steering human can win.
+- **Finish-order fix verified:** GP4 now P2 +32.1s +18 PTS (was P8/+4 PTS
+  with the same pace). Positions match gaps monotonically in all 5 GPs.
+- Championship math: RAKA 125 (5×25), ARYA 59 = 4+4+15+18+18 ✓.
+- **Champion screen reached** (gpsDone=5, "SEASON COMPLETE — P5", full
+  points table); R restart works (mode=countdown, gpsDone=0).
+- GP5 YOUR CALL live: "Landmarks 4/4" ✓ (bug 8 fix, live), "Tyres are
+  at 52%", "STORM HIT", TRACK RECORD toast, objective 40% (lap 2/5).
+- Two VM restarts interrupted earlier run-5 attempts in GP5; the retry
+  completed cleanly.
+
+## Bug 10 — storm top-bar double-draw (found 07:00 WIB)
+
+- drawTopBar drew the countdown text AND 'STORM HIT' at the same spot
+  once the storm landed, so the two strings printed over each other
+  (visible in the run-5 GP5 YOUR CALL screenshot). Fix: exactly one
+  draw per state, verified by storm-bar-test.mjs (mock ctx: 1 draw each).
+- Final commit 421e0f7, 8,384 lines (dossier 8,128). makefun check:
+  4 pass / 1 fail (transcripts_present) / 15 skip; snapshot 48 files,
+  2,533,678 bytes. Smoke test on the final code: exit 0, mode racing,
+  zero errors.
