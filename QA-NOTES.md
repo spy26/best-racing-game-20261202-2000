@@ -113,6 +113,11 @@ before run 2. Screenshots from run 1 were lost with /tmp in the restart.
   driver can beat the AI; throttle-only cannot.** (Near-misses 23 for a
   line-hugging driver — the designed +15 reward for close racing, capped
   by the 100 nitro tank; not a bug.)
+- **GP2 duel (autopilot-gp2.mjs): WON.** Thamrin vs RAKA: ARYA 2:55.2,
+  RAKA +17.6s, +25 PTS; best lap 0:58.0; feat DUEL MENANG fired; led
+  from lap 1 (P1 throughout). Balance fully confirmed: GP1 won twice +
+  GP2 duel won by a steering driver; throttle-only finishes P8. The
+  game is winnable, not easy.
 - The win unlocked 8 feats at once and the race-end screen drew them on
   ONE line, cut off at the panel edge ("KETAGI..."). Fix: feats now wrap
   via the existing wrapText helper and the panel grows by 24px per extra
