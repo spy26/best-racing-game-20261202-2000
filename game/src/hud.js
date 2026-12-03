@@ -66,11 +66,13 @@ export function drawTopBar(ctx, s) {
   text(ctx, gp.name, 22, 30, 20, '#ffd166');
   text(ctx, gp.street + ' · ' + gp.area, 22, 50, 11, '#9fb2d8', 'left', 400);
 
-  // Storm countdown, centre-left.
+  // Storm countdown, centre-left. After landfall the value is 'STORM HIT'
+  // drawn ONCE — the first build drew the countdown text AND 'STORM HIT'
+  // at the same spot, so the two strings printed over each other.
   const stormUrgent = s.stormIn < 30;
   text(ctx, 'STORM LANDFALL', 330, 26, 11, stormUrgent ? '#ff5a5a' : '#ffb400');
-  text(ctx, s.stormText, 330, 50, 20, stormUrgent ? '#ff5a5a' : '#fff');
   if (s.stormHit) text(ctx, 'STORM HIT', 330, 50, 20, '#ff5a5a');
+  else text(ctx, s.stormText, 330, 50, 20, stormUrgent ? '#ff5a5a' : '#fff');
 
   // Rain level badge.
   const rainNames = ['DRIZZLE', 'RAIN', 'DOWNPOUR', 'MONSOON'];

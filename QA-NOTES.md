@@ -140,3 +140,7 @@ before run 2. Screenshots from run 1 were lost with /tmp in the restart.
 - Final commit bea4628, 8,361 lines (dossier 8,105). makefun check on it:
   4 pass / 1 fail (transcripts_present) / 15 skip; snapshot 45 files,
   2,522,978 bytes.
+- **Run 5 (in progress):** full-season playtest on the FINAL commit
+  428fc92 (8,382 lines, dossier 8,126) — re-verifies the whole season
+  end-to-end on the exact submitted code, incl. the landmarks fix live
+  in GP5 and the feats wrap on big wins.
